@@ -27,7 +27,8 @@ impl AsyncQuestions {
         let has_options = self.has_options();
         let option_lines = self.option_rows(area.width);
         let full_options_height = self.answer_height(area.width, &option_lines);
-        let mut question_lines = self.wrapped_question_lines(area.width);
+        let question_lines = self.wrapped_question_lines(area.width);
+        let progress_pref = u16::from(self.unanswered_count() > 1);
         let mut footer_pref = self.footer_lines(area.width, /*option_tip*/ None).len() as u16;
         if has_options
             && question_lines.len()
@@ -37,15 +38,51 @@ impl AsyncQuestions {
                 + usize::from(DESIRED_SPACERS_BETWEEN_SECTIONS)
                 > usize::from(area.height)
         {
-            footer_pref = self.footer_lines(area.width, Some(self.option_tip())).len() as u16;
+            let question_clipped = question_lines.len()
+                > usize::from(area.height.saturating_sub(
+                    footer_pref + 1 + progress_pref + DESIRED_SPACERS_BETWEEN_SECTIONS,
+                ));
+            let tip = if question_clipped {
+                self.prompt_scroll_tip()
+            } else {
+                self.option_tip()
+            };
+            footer_pref = self.footer_lines(area.width, Some(tip)).len() as u16;
+        } else if !has_options
+            && question_lines.len() + usize::from(footer_pref) + 1 > usize::from(area.height)
+        {
+            footer_pref = self
+                .footer_lines(area.width, Some(self.prompt_scroll_tip()))
+                .len() as u16;
         }
-        let progress_pref = u16::from(self.unanswered_count() > 1);
         let min_notes = u16::from(!has_options).min(area.height);
         let available = area.height.saturating_sub(min_notes);
+        let minimum_answer_chrome = if has_options {
+            full_options_height.min(1) + progress_pref + DESIRED_SPACERS_BETWEEN_SECTIONS
+        } else {
+            0
+        };
+        if question_lines.len()
+            > usize::from(available.saturating_sub(
+                (minimum_answer_chrome + footer_pref).min(available.saturating_sub(1)),
+            ))
+        {
+            footer_pref = footer_pref.max(
+                self.footer_lines(area.width, Some(self.prompt_scroll_tip()))
+                    .len() as u16,
+            );
+        }
+        let reserve = if has_options {
+            full_options_height.min(1)
+                + footer_pref
+                + progress_pref
+                + DESIRED_SPACERS_BETWEEN_SECTIONS
+        } else {
+            footer_pref
+        };
         let question_height = question_lines.len().min(usize::from(
-            available.saturating_sub(u16::from(self.other_selected())),
+            available.saturating_sub(reserve.min(available.saturating_sub(1))),
         )) as u16;
-        question_lines.truncate(usize::from(question_height));
         let mut remaining = available.saturating_sub(question_height);
         let mut options_height = 0;
         let mut spacer_before_question = 0;

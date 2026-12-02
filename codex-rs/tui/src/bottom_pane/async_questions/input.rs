@@ -150,6 +150,9 @@ impl BottomPaneView for AsyncQuestions {
             return;
         }
         self.snooze_auto_resolution();
+        if self.page_prompt(key) {
+            return;
+        }
         if self.handles_key_as_editing(key) {
             self.edit(key);
             return;

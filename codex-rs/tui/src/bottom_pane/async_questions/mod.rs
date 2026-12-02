@@ -31,6 +31,7 @@ use unicode_width::UnicodeWidthStr;
 mod input;
 mod layout;
 mod options;
+mod prompt;
 mod render;
 mod state;
 
@@ -71,6 +72,7 @@ pub(crate) struct AsyncQuestions {
     pub(crate) delivery_enabled: bool,
     pub(crate) submission: Option<QuestionSubmission>,
     option_viewport: std::cell::RefCell<options::OptionViewport>,
+    question_viewport: std::cell::RefCell<prompt::QuestionViewport>,
     keymap: RuntimeKeymap,
     // Ignore autorepeat from the number key that opened Other.
     other_selector: Option<KeyCode>,
@@ -106,6 +108,7 @@ impl AsyncQuestions {
             delivery_enabled: true,
             submission: None,
             option_viewport: Default::default(),
+            question_viewport: Default::default(),
             keymap,
             other_selector: None,
             composer,
@@ -234,6 +237,7 @@ impl AsyncQuestions {
 
     fn restore_current_draft(&mut self) {
         self.option_viewport.take();
+        self.question_viewport.take();
         self.sync_composer_placeholder();
         let draft = self
             .current_answer()
@@ -271,3 +275,6 @@ impl AsyncQuestions {
 #[cfg(test)]
 #[path = "state_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod prompt_tests;
