@@ -150,7 +150,21 @@ fn wrapped_question_url_keeps_its_complete_destination() {
     let width = 40;
     let full_height = editor.desired_height(width);
     for height in [full_height, 4] {
-        let buffer = render_editor(&editor, width, height);
+        let mut buffer = render_editor(&editor, width, height);
+        if height != full_height {
+            // A tight viewport reserves an answer row; page to the wrapped URL.
+            for _ in 0..20 {
+                if buffer
+                    .content
+                    .iter()
+                    .any(|cell| cell.symbol().contains("\x1b]8;;"))
+                {
+                    break;
+                }
+                editor.handle_key_event(KeyCode::PageDown.into());
+                buffer = render_editor(&editor, width, height);
+            }
+        }
         let linked_text = buffer
             .content
             .iter()
@@ -388,6 +402,8 @@ fn horizontally_clipped_choice_cannot_be_submitted() {
     editor.state.pending.remove(/*index*/ 0);
     editor.state.pending[0].question.options = Some(vec!["界".into(), "x".into()]);
     editor.restore_current_draft();
+    // Isolate option clipping after the complete question has been painted.
+    render_editor(&editor, /*width*/ 80, /*height*/ 20);
 
     let area = Rect::new(0, 0, 6, 4);
     let mut buffer = Buffer::empty(area);

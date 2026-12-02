@@ -63,6 +63,7 @@ impl AsyncQuestions {
         self.save_current_draft();
         if !expanded {
             self.option_viewport.take();
+            self.question_viewport.take();
         }
         self.expanded = expanded && !self.state.pending.is_empty();
         if self.expanded {
@@ -122,6 +123,13 @@ impl AsyncQuestions {
             .unwrap_or_default();
         // Only model-authored content that has been painted may become user authorization.
         let index = self.selected_option_index().unwrap_or(0);
+        if !self.focus_is_notes() && !self.prompt_fully_seen() {
+            self.composer.show_footer_flash(
+                "Page down to read the entire question".into(),
+                Duration::from_secs(5),
+            );
+            return;
+        }
         if !self.focus_is_notes() && !self.option_fully_seen(index) {
             self.composer.show_footer_flash(
                 "Scroll to read the entire option".into(),

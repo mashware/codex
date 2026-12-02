@@ -12,7 +12,6 @@ use crate::bottom_pane::selection_popup_common::menu_surface_inset;
 use crate::bottom_pane::selection_popup_common::menu_surface_padding_height;
 use crate::bottom_pane::selection_popup_common::render_menu_surface;
 use crate::render::renderable::Renderable;
-use crate::terminal_hyperlinks::HyperlinkParagraph;
 
 use super::AsyncQuestions;
 use super::TIP_SEPARATOR;
@@ -42,15 +41,12 @@ impl Renderable for AsyncQuestions {
         let content_area = render_menu_surface(area, buf);
         if content_area.is_empty() {
             self.option_viewport.take();
+            self.question_viewport.take();
             return;
         }
         let sections = self.layout_sections(content_area);
         Paragraph::new(self.progress_prefix_text().dim()).render(sections.progress_area, buf);
-        HyperlinkParagraph::new(
-            &sections.question_lines,
-            crate::style::accent_style().not_bold(),
-        )
-        .render(sections.question_area, buf);
+        self.render_question(sections.question_area, buf, &sections.question_lines);
 
         if self.other_selected() {
             self.render_inline_options(sections.options_area, buf, &sections.option_lines);
@@ -87,7 +83,13 @@ impl Renderable for AsyncQuestions {
                 buf,
             );
         }
-        let option_tip = sections.show_option_tip.then(|| self.option_tip());
+        let question_clipped =
+            sections.question_lines.len() > usize::from(sections.question_area.height);
+        let option_tip = if question_clipped {
+            Some(self.prompt_scroll_tip())
+        } else {
+            sections.show_option_tip.then(|| self.option_tip())
+        };
         let lines = self
             .footer_lines(footer_area.width, option_tip)
             .into_iter()
